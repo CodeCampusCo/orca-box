@@ -5,7 +5,7 @@
 # Tailscale lives on the host. On a standalone box, SSH and Orca are then reachable from its own subnet only.
 set -euo pipefail
 
-ORCA_VERSION="${ORCA_VERSION:-1.4.287}"
+ORCA_VERSION="${ORCA_VERSION:-1.4.290}"
 CODEX_VERSION="${CODEX_VERSION:-0.166.0}"
 OPENCODE_VERSION="${OPENCODE_VERSION:-2.3.0}"
 RUN_USER="${RUN_USER:-orca}"
