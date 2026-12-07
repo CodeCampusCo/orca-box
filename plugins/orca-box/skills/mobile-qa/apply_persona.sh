@@ -44,14 +44,15 @@ got="$(current)"
 if [ "$got" = "$locale" ]; then echo "applied: locale $locale"; else echo "skipped: locale $locale (device reports '$got')"; fi
 
 font="$(f .device.font_scale)"; font="${font:-1.0}"
-a shell settings put system font_scale "$font" && echo "applied: font scale $font"
+if a shell settings put system font_scale "$font"; then echo "applied: font scale $font"; else echo "skipped: font scale $font (adb failed)"; fi
 
 theme="$(f .device.theme)"; theme="${theme:-light}"
-if [ "$theme" = dark ]; then a shell cmd uimode night yes >/dev/null; else a shell cmd uimode night no >/dev/null; fi
-echo "applied: theme $theme"
+if [ "$theme" = dark ]; then night=yes; else night=no; fi
+if a shell cmd uimode night "$night" >/dev/null; then echo "applied: theme $theme"; else echo "skipped: theme $theme (adb failed)"; fi
 
 if [ "$(f .device.increase_contrast)" = true ]; then contrast=1; else contrast=0; fi
-a shell settings put secure high_text_contrast_enabled "$contrast" && echo "applied: high contrast text $([ $contrast = 1 ] && echo on || echo off)"
+onoff=off; [ "$contrast" = 1 ] && onoff=on
+if a shell settings put secure high_text_contrast_enabled "$contrast"; then echo "applied: high contrast text $onoff"; else echo "skipped: high contrast text $onoff (adb failed)"; fi
 
 network="$(f .device.network)"
 case "$network" in

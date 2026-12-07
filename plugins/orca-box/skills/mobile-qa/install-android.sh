@@ -36,6 +36,8 @@ elif [ ! -r /dev/kvm ] || [ ! -w /dev/kvm ]; then
   fail="$fail
 - /dev/kvm is not readable and writable by $(id -un) (not in group kvm?)"
 fi
+grep -qw memory "/sys/fs/cgroup/user.slice/user-$(id -u).slice/user@$(id -u).service/cgroup.controllers" 2>/dev/null || fail="$fail
+- systemd does not delegate the memory controller to $(id -un)'s user manager, so the emulator's MemoryMax would be ignored"
 python3 -s -c 'import PIL' 2>/dev/null || fail="$fail
 - python3 has no Pillow (package python3-pil): rerun setup-box.sh on the box"
 if [ -n "$fail" ]; then
@@ -132,6 +134,10 @@ done
 mkdir -p "$HOME/.local/bin"
 wrap() {   # name binary
   local f="$HOME/.local/bin/$1" body
+  if [ -e "$f" ] && ! grep -qF "Android/Sdk/$2" "$f"; then
+    echo "not replacing $f: it is not this skill's wrapper" >&2
+    return
+  fi
   body="#!/bin/sh
 export ANDROID_HOME=\"\${ANDROID_HOME:-\$HOME/Android/Sdk}\"
 exec \"\$HOME/Android/Sdk/$2\" \"\$@\""
