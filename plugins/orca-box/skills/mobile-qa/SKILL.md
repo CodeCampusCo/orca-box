@@ -39,13 +39,15 @@ Refuse a package id with any character outside `A-Za-z0-9._-`: it is passed to t
 
 ## 2. Claim and boot (Android)
 
+Only one emulator runs on the box at a time (section 9): if `systemctl --user is-active mobile-qa-qa1 mobile-qa-qa2` prints `active` for either, stop and report that the emulator is busy.
+
 The systemd unit name is the claim on the device. For `qa1` (for `qa2` use `qa2`, port `5556`):
 
 ```text
 systemctl --user is-active --quiet mobile-qa-qa1 || rm -f $HOME/.android/avd/qa1.avd/*.lock
 systemd-run --user --unit=mobile-qa-qa1 --collect \
   --description="mobile-qa qa1 <project> <persona>" \
-  -p MemoryMax=4G \
+  -p MemoryMax=6G \
   --setenv=ANDROID_HOME=$HOME/Android/Sdk \
   $HOME/Android/Sdk/emulator/emulator -avd qa1 -port 5554 \
   -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-metrics -wipe-data -no-snapshot
@@ -141,15 +143,16 @@ Write both files with the Write tool.
 ## 8. Finish (Android)
 
 ```text
-systemctl --user stop mobile-qa-qa1
+adb -s emulator-5554 emu kill
+timeout 60 sh -c 'while systemctl --user is-active --quiet mobile-qa-qa1; do sleep 2; done' || systemctl --user stop mobile-qa-qa1
 systemctl --user is-active mobile-qa-qa1
 ```
 
-The second command must not print `active`. Remove a built APK only if the brief says so.
+The emulator shuts itself down first; `systemctl --user stop` is only the fallback. The last command must not print `active`. Remove a built APK only if the brief says so.
 
-## 9. Parallel runs
+## 9. One emulator at a time
 
-At most two personas at once, one emulator each, `qa1` and `qa2`; a coordinator gives each worker its device. QA workers are claude workers only (Codex and opencode do not load this skill). Never use the other device, never run `adb kill-server` (both emulators share one adb server), never run `adb root` on a serial you did not boot. Until two emulators at once have been measured and the owner allows it, run one at a time.
+One emulator at a time on the box: a coordinator runs personas one after another, each worker on the device it is given. Two at once has not been cleared on the box. QA workers are claude workers only (Codex and opencode do not load this skill). Never use a device you were not given, never run `adb kill-server` (all emulators share one adb server), never run `adb root` on a serial you did not boot.
 
 ## 10. Data
 
