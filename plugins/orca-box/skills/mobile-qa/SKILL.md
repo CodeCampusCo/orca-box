@@ -39,21 +39,21 @@ Refuse a package id with any character outside `A-Za-z0-9._-`: it is passed to t
 
 ## 2. Claim and boot (Android)
 
-Only one emulator runs on the box at a time (section 9): if `systemctl --user is-active mobile-qa-qa1 mobile-qa-qa2` prints `active` for either, stop and report that the emulator is busy.
-
-The systemd unit name is the claim on the device. For `qa1` (for `qa2` use `qa2`, port `5556`):
+Only one emulator runs on the box at a time (section 9). The check and the boot run under the installer's lock, so two agents cannot both pass the check, and no boot starts while the installer changes the SDK. For `qa1` (for `qa2` use `qa2`, port `5556`):
 
 ```text
-systemctl --user is-active --quiet mobile-qa-qa1 || rm -f $HOME/.android/avd/qa1.avd/*.lock
-systemd-run --user --unit=mobile-qa-qa1 --collect \
-  --description="mobile-qa qa1 <project> <persona>" \
-  -p MemoryMax=6G \
-  --setenv=ANDROID_HOME=$HOME/Android/Sdk \
-  $HOME/Android/Sdk/emulator/emulator -avd qa1 -port 5554 \
-  -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-metrics -wipe-data -no-snapshot
+flock $HOME/Android/.install.lock sh -c '
+  systemctl --user is-active --quiet mobile-qa-qa1 mobile-qa-qa2 && { echo "busy: an emulator is running"; exit 1; }
+  rm -f $HOME/.android/avd/qa1.avd/*.lock
+  systemd-run --user --unit=mobile-qa-qa1 --collect \
+    --description="mobile-qa qa1 <project> <persona>" \
+    -p MemoryMax=6G \
+    --setenv=ANDROID_HOME=$HOME/Android/Sdk \
+    $HOME/Android/Sdk/emulator/emulator -avd qa1 -port 5554 \
+    -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-metrics -wipe-data -no-snapshot'
 ```
 
-If systemd-run says the unit already exists, the device is in use: stop and report, do not use it and do not stop that unit. `-wipe-data` gives a factory-fresh device every session; leave it out only to reproduce a bug that needs the state of an earlier session.
+If it prints `busy` or systemd-run fails, an emulator is in use: stop and report, do not use it and do not stop that unit. `-wipe-data` gives a factory-fresh device every session; leave it out only to reproduce a bug that needs the state of an earlier session.
 
 Wait for boot:
 
@@ -118,7 +118,7 @@ Only these:
 - Tap: `adb -s <serial> shell input tap X Y`
 - Swipe or scroll: `adb -s <serial> shell input swipe X1 Y1 X2 Y2 400`
 - Back: `adb -s <serial> shell input keyevent KEYCODE_BACK`
-- Type into the focused field (replaces its content): `ANDROID_SERIAL=<serial> python3 -s <skill>/scripts/type.py "text"`. adb cannot type accents or other non-ASCII text; the script strips them and says so. A persona who would type such text cannot: report that as a tool limit, not an app bug.
+- Type into the focused field (deletes up to 40 characters at the end of the field first; if the next screenshot shows older text left in front, that is this tool, not the app): `ANDROID_SERIAL=<serial> python3 -s <skill>/scripts/type.py "text"`. adb cannot type accents or other non-ASCII text; the script strips them and says so. A persona who would type such text cannot: report that as a tool limit, not an app bug.
 
 "System UI isn't responding" (or "Pixel Launcher isn't responding") comes from the emulator, not the app: it takes focus and swallows typed text. Close it with `adb -s <serial> shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS`, take the screenshot again and redo the action; do not report it as an app issue. A dialog that names the app under test is a finding: report it.
 

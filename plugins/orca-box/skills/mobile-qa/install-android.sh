@@ -51,6 +51,11 @@ mkdir -p "$ROOT"
 exec 9>"$ROOT/.install.lock"
 flock 9
 if [ -f "$STAMP" ] && [ "$(cat "$STAMP")" = "$VERSION" ]; then exit 0; fi
+# SKILL.md boots emulators under this same lock, so none can start while this runs.
+if systemctl --user is-active --quiet mobile-qa-qa1 mobile-qa-qa2; then
+  echo "an emulator is running (mobile-qa-qa1 or mobile-qa-qa2): the SDK is not updated under it; run this again when it has stopped" >&2
+  exit 1
+fi
 rm -f "$STAMP"
 
 TMP="$(mktemp -d "$ROOT/.tmp.XXXXXX")"

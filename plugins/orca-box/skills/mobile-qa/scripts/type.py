@@ -1,4 +1,4 @@
-"""Replaces the focused field's content. adb cannot type accents or other
+"""Deletes up to 40 characters at the end of the focused field, then types. adb cannot type accents or other
 non-ASCII text: they are stripped, and the script says so.
 Usage: ANDROID_SERIAL=<serial> python3 -s scripts/type.py "text" """
 import re, shutil, subprocess, sys, unicodedata
