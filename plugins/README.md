@@ -5,6 +5,7 @@ A Claude Code plugin, `orca-box`, that lets a coding agent work with the Orca se
 | Skill | Teaches the agent to |
 |---|---|
 | `orca-box` | reach the box's Orca server with the `orca` CLI, give agents work, watch runs, install and log in agents |
+| `mobile-qa` | QA an Android app as a persona on an emulator in the box's VM; works only on an x86_64 box with nested KVM, so on the owner's computer it refuses |
 
 On the box itself `setup-box.sh` installs the plugin for Claude Code; these steps are for the owner's own computer.
 
