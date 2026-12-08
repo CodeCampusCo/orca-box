@@ -16,7 +16,8 @@ deb="orca-ide_${ORCA_VERSION}_${arch}.deb"
 
 apt-get update
 # libatomic1: Node binaries from nvm link libatomic.so.1, which the VM image lacks.
-apt-get install -y --no-install-recommends ca-certificates curl git jq ufw gh libatomic1
+# python3-pil: the mobile-qa skill's screenshot helper (python3 -s, so not a user-installed Pillow).
+apt-get install -y --no-install-recommends ca-certificates curl git jq ufw gh libatomic1 python3-pil
 
 curl -fL -o "/tmp/${deb}" "https://github.com/stablyai/orca/releases/download/v${ORCA_VERSION}/${deb}"
 apt-get install -y "/tmp/${deb}"
