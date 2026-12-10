@@ -47,7 +47,7 @@ On any failure: stop, show the user the exact error, and do not work around it. 
 ## Set up a new box
 
 1. Install Ubuntu Server 24.04 with the HWE kernel (some NICs need kernel 6.13 or newer; `setup-host.sh` warns if it is missing), OpenSSH and your computer's public key for the admin user. Find the host's LAN IP. Then update once, because the script does not (a snapd update during the Multipass install would restart the daemon): `ssh -t <admin>@<lan-ip> 'sudo apt update && sudo apt full-upgrade -y'`, and reboot if `/var/run/reboot-required` exists.
-2. From your computer: `scp setup-host.sh setup-box.sh <admin>@<lan-ip>:` then `ssh -t <admin>@<lan-ip> sudo bash setup-host.sh`. It hardens the host, installs Tailscale and Multipass, builds the VM and runs `setup-box.sh` in it. The LAN stays open to the host until step 6.
+2. From your computer: `scp setup-host.sh setup-box.sh <admin>@<lan-ip>:` then `ssh -t <admin>@<lan-ip> sudo bash setup-host.sh`. It hardens the host, installs Tailscale and Multipass, builds the VM and runs `setup-box.sh` in it. The LAN stays open to the host until step 6. If you keep a saved LAN allow list (see Maintain), copy it along and restore it: `ssh -t <admin>@<lan-ip> 'sudo install -D -m 644 lan-allow /etc/orca-fw/lan-allow && sudo systemctl reload orca-fw'`.
 3. On the host, as admin: `sudo tailscale up --hostname <name>`, open the printed URL and log in.
 4. Tailnet Lock: the new node starts locked out. In the admin console, Machines, choose Sign node for it (or run the `tailscale lock sign ...` command the host's `tailscale lock status` prints, from a signing node's Tailscale CLI).
 5. Admin console, the new machine, `...`: Disable key expiry.
@@ -60,7 +60,7 @@ On any failure: stop, show the user the exact error, and do not work around it. 
 
 1. Old box: commit and push every repo and worktree. Run the backup and read its warnings:
    `ssh -p 2222 orca@<old-ts> bash -s < backup.sh > orca-box-$(date +%F).tgz`
-2. New box: steps 1 to 7 above, then 9.
+2. New box: steps 1 to 7 above, then 9. Step 2 restores the LAN allow list; without a saved copy, take the old box's `/etc/orca-fw/lan-allow`.
 3. Clone each repo to the same path it had on the old box, then restore agent memory:
    `scp -P 2222 restore.sh orca@<new-ts>:` then `ssh -p 2222 orca@<new-ts> bash restore.sh < orca-box-YYYY-MM-DD.tgz`.
 4. Step 8 to pair the new box. The restore recreates Orca automations that create a new worktree per run, for repos already cloned at their old path; it warns about the rest, which you recreate by hand with `orca-ide automations create`.
@@ -95,5 +95,6 @@ Keep more than one signing node when possible, and change them one at a time, so
 - `setup-box.sh` runs `orca-serve` on Orca's Electron runtime (`ORCA_SERVE_RUNTIME=electron`, a systemd drop-in). The default Node runtime does not advertise `browser.screencast.v1`: the app then refuses to open browser tabs on the box ("paired runtime does not support browser streaming") and `orca screenshot` returns a flat colour. Check with `orca status --json`: the capability list must contain `browser.screencast.v1`.
 - Multipass is held, because a refresh restarts the VM. To update on purpose: `sudo snap refresh --unhold multipass`, `sudo snap refresh multipass`, check isolation (`sudo nft list table inet orca_isolation` shows the table; from the VM, `ping -c1 -W2 <lan-gateway>` must fail), then `sudo snap refresh --hold multipass`.
 - Health: on the host `systemctl status orca-fw`, `tailscale status`, `df -h /`; in the VM as `orca` `systemctl --user status orca-serve`; in the VM `sudo ufw status`.
+- LAN allow list: the VM reaches no LAN device unless it is listed in `/etc/orca-fw/lan-allow` on the host, one `<IPv4 address> <TCP port>` per line (`192.0.2.10 8080`), `#` for comments. Only TCP the VM opens to that address and port passes. After every edit run `sudo systemctl reload orca-fw`, never `restart` (it restarts multipassd and the VM). A bad line fails the reload, prints the line and keeps the old rules; a bad file at boot keeps the VM down, so reload after each edit, before any reboot. Removing an entry blocks new connections; open ones last until they close. Keep a copy of the file outside this repo for rebuilds.
 - Backup: run the migrate step 1 command periodically; it holds agent memory only, code lives in git.
 - Recovery has no network path besides Tailscale: use a monitor and keyboard on the host. If the tailnet is broken, log in as admin and either fix Tailscale or reopen the LAN with `sudo rm /etc/orca-fw/lock-lan; sudo nft delete table inet orca_input`. Then rerun `sudo bash setup-host.sh --lock-lan` once SSH over the tailnet works again.

@@ -83,12 +83,13 @@ fi
 # Firewall. Our rules live in their own tables, loaded by orca-fw; /etc/nftables.conf is not used (it flushes the whole ruleset).
 put "$fw/orca-isolation.nft" 644 <<'EOF'
 # Own table; loading replaces only this table. lan4/lan6 are filled by orca-fw-load.sh
-# from the host's connected networks. Multipass bridges are matched by name pattern.
+# from the host's connected networks, lan_allow from /etc/orca-fw/lan-allow. Multipass bridges are matched by name pattern.
 table inet orca_isolation
 delete table inet orca_isolation
 table inet orca_isolation {
 	set lan4 { type ipv4_addr; flags interval; }
 	set lan6 { type ipv6_addr; flags interval; }
+	set lan_allow { type ipv4_addr . inet_service; }
 	set nonglobal4 {
 		type ipv4_addr; flags interval
 		elements = { 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16,
@@ -100,6 +101,8 @@ table inet orca_isolation {
 		iifname != "mpqemubr*" return
 		# Replies to connections opened toward the VM pass; VM-initiated flows fall through to the drops.
 		ct state established,related accept
+		# The owner's listed LAN devices: VM-opened TCP to that address and port only.
+		ip daddr . tcp dport @lan_allow ct state new counter accept
 		ip daddr @nonglobal4 counter drop
 		ip daddr @lan4 counter drop
 		ip6 daddr != 2000::/3 counter drop
@@ -146,14 +149,37 @@ dir=$(dirname "$(readlink -f "$0")")
 # Connected (on-link) prefixes of every interface except loopback, Multipass bridges and Tailscale.
 lan4=$(ip -4 -o route show scope link | awk '$1 ~ /\// && $3 !~ /^(lo|mpqemubr.*|tailscale0)$/ {print $1}' | paste -sd,)
 lan6=$(ip -6 -o route show | awk '$1 ~ /^[23][0-9a-f][0-9a-f][0-9a-f]:/ && $0 !~ / via / && $3 !~ /^(lo|mpqemubr.*|tailscale0)$/ {print $1}' | paste -sd,)
+# Host-local allow list, one "<IPv4 address> <TCP port>" per line, # starts a comment. The whole file is
+# checked before nft runs, so a bad line leaves the current rules in place; only checked numbers reach nft.
+allowf=/etc/orca-fw/lan-allow
+ip_re='^[0-9]{1,3}(\.[0-9]{1,3}){3}$'
+port_re='^[0-9]{1,5}$'
+allow=
+n=0
+if [ -e "$allowf" ]; then
+  while IFS= read -r line || [ -n "$line" ]; do
+    read -r addr port extra <<<"${line%%#*}"
+    if [ -z "$addr" ]; then continue; fi
+    ok=0
+    if [ -z "$extra" ] && [[ $addr =~ $ip_re && $port =~ $port_re ]]; then
+      IFS=. read -r a b c d <<<"$addr"
+      a=$((10#$a)) b=$((10#$b)) c=$((10#$c)) d=$((10#$d)) port=$((10#$port))
+      if [ "$a" -le 255 ] && [ "$b" -le 255 ] && [ "$c" -le 255 ] && [ "$d" -le 255 ] && [ "$port" -ge 1 ] && [ "$port" -le 65535 ]; then ok=1; fi
+    fi
+    if [ "$ok" = 0 ]; then echo "bad line in $allowf: $line" >&2; exit 1; fi
+    allow="${allow:+$allow, }$a.$b.$c.$d . $port"
+    n=$((n + 1))
+  done <"$allowf"
+fi
 {
   cat "$dir/orca-isolation.nft"
   [ -n "$lan4" ] && echo "add element inet orca_isolation lan4 { $lan4 }"
   [ -n "$lan6" ] && echo "add element inet orca_isolation lan6 { $lan6 }"
+  [ -n "$allow" ] && echo "add element inet orca_isolation lan_allow { $allow }"
   true
 } | nft -f -
 if [ -e /etc/orca-fw/lock-lan ]; then nft -f "$dir/orca-input.nft"; fi
-echo "loaded; lan4=[$lan4] lan6=[$lan6] input=$([ -e /etc/orca-fw/lock-lan ] && echo locked || echo open)"
+echo "loaded; lan4=[$lan4] lan6=[$lan6] lan_allow=$n input=$([ -e /etc/orca-fw/lock-lan ] && echo locked || echo open)"
 EOF
 # No ExecStop: stopping the unit leaves the rules in place, so it fails closed.
 # ExecReload exists because restarting this unit would restart multipassd (and the VM) through its Requires=.
