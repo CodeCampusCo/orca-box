@@ -23,7 +23,9 @@ Date: 2026-12-11. Owner-approved direction.
 ## Operating it
 
 - Change: edit the file, then `sudo systemctl reload orca-fw`. Never `restart` (it restarts multipassd and the VM through `Requires=`).
-- A bad file fails the reload visibly and keeps the old rules. A bad file at boot fails `orca-fw`, so multipassd and the VM do not start: always reload after editing, before any reboot.
+- A bad file fails the reload and keeps the old rules; `systemctl reload` does not print the loader's message, the bad line shows in `journalctl -u orca-fw`. A bad file at boot fails `orca-fw`, so multipassd and the VM do not start: always reload after editing, before any reboot. To recover from such a boot, fix the file, then `sudo systemctl start orca-fw snap.multipass.multipassd` (reload fails on an inactive unit).
+- List only LAN device addresses. The host's own addresses cannot be opened this way: the isolation input chain still drops them. Never list a tailnet address (100.64.0.0/10): it would let the VM reach tailnet devices.
+- A pair listed twice is added once.
 - Removing an entry blocks new connections at once; connections already open continue until they close.
 - Rebuild: copy the owner's saved file to `/etc/orca-fw/lan-allow`, then run or reload as usual. The owner keeps the copy outside this repo.
 

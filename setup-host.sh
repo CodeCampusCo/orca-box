@@ -167,7 +167,9 @@ if [ -e "$allowf" ]; then
       if [ "$a" -le 255 ] && [ "$b" -le 255 ] && [ "$c" -le 255 ] && [ "$d" -le 255 ] && [ "$port" -ge 1 ] && [ "$port" -le 65535 ]; then ok=1; fi
     fi
     if [ "$ok" = 0 ]; then echo "bad line in $allowf: $line" >&2; exit 1; fi
-    allow="${allow:+$allow, }$a.$b.$c.$d . $port"
+    entry="$a.$b.$c.$d . $port"
+    case ", $allow, " in *", $entry, "*) continue ;; esac
+    allow="${allow:+$allow, }$entry"
     n=$((n + 1))
   done <"$allowf"
 fi
