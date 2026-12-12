@@ -37,9 +37,9 @@ The design doc ("Reach by proxy, not DNAT") already chose proxies over DNAT for 
 | --- | --- | --- |
 | Processes in the VM | yes | same machine; the service binds `0.0.0.0` |
 | The host | yes | the forward socket, and the VM's ufw admits the bridge address |
-| Other VMs on the bridge | no | the host's isolation input chain drops their traffic to the host; the VM's ufw admits only the bridge address for this |
+| Other VMs on the bridge | no | the host's isolation input chain drops their traffic to the host; the VM's ufw admits only the bridge address for this (a VM that spoofs that address is not stopped; none exists today) |
 | Tailnet devices | per the Tailscale ACL | `orca_input` admits all of `tailscale0`; the ACL decides who reaches it |
-| LAN | no | `orca_input` drops it, and the socket does not start without `lock-lan` |
+| LAN | no, while the LAN is locked | `orca_input` drops it, and the socket does not start without `lock-lan`; removing the lock does not stop a running socket, so the recovery steps stop the forwards first |
 
 The service sees every connection as coming from the host's bridge address, so it cannot tell clients apart by address. Every process in the VM can reach it too, so it needs its own authentication.
 
