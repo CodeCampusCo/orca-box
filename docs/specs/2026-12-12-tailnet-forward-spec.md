@@ -57,6 +57,10 @@ The service sees every connection as coming from the host's bridge address, so i
 - `RUNBOOK.md`: forwarding a VM port, and the forwards in the LAN recovery step.
 - `docs/specs/2026-11-03-design.md`: proxy and VM ufw bullets.
 
+## Tested
+
+On the live box (2026-12-12), one rerun of `setup-host.sh` with the templates new, then a temporary listener on `0.0.0.0` in the VM and one forwarded port: the rerun passed `try-restart` with no instances; the port answered from a tailnet device; it timed out from the LAN address and, from inside the VM, on both the host's bridge and tailnet addresses; `disable --now` stopped socket and service, closed the port and ended an open connection.
+
 ## Untested
 
-All of it until it runs on a box: the template units, `try-restart` on instance globs, the ufw rule and its rerun, stopping connections on disable, the condition at boot without `lock-lan`.
+A second rerun with an instance running (ufw duplicate rule, `try-restart` of a live instance), a reboot with an instance enabled, the condition at boot without `lock-lan`, a fresh VM.
