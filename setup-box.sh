@@ -130,6 +130,8 @@ su - "$RUN_USER" -c 'claude plugin marketplace add https://github.com/CodeCampus
 gw="$(ip route | awk '/^default/ {print $3; exit}')"
 ufw default deny incoming
 ufw allow from "${gw%.*}.0/24" to any port 22,"$ORCA_PORT" proto tcp
+# For ports the owner forwards with orca-fwd@<port> on the host; the gateway is the host's bridge address.
+ufw allow from "$gw" to any proto tcp
 ufw --force enable
 
 # Pairing is off in the service; pair.sh opens it briefly.
