@@ -280,6 +280,44 @@ systemctl daemon-reload
 systemctl enable --now orca-proxy-orca.socket orca-proxy-ssh.socket
 if [ "$changed" = 1 ]; then systemctl restart orca-proxy-orca.socket orca-proxy-ssh.socket; fi
 
+# Owner-chosen VM ports on the tailnet, one instance per port: systemctl enable --now orca-fwd@<port>.socket.
+# Never enabled here. The condition keeps them closed while the LAN is open, since orca_input is not loaded yet.
+changed=0
+put /etc/systemd/system/orca-fwd@.socket 644 <<'EOF'
+[Unit]
+Description=Tailnet-facing forward socket for VM port %i
+DefaultDependencies=no
+After=orca-fw.service
+Requires=orca-fw.service
+Conflicts=shutdown.target
+Before=shutdown.target
+ConditionPathExists=/etc/orca-fw/lock-lan
+
+[Socket]
+ListenStream=0.0.0.0:%i
+FreeBind=true
+
+[Install]
+WantedBy=multi-user.target
+EOF
+put /etc/systemd/system/orca-fwd@.service 644 <<EOF
+[Unit]
+Description=Forward to the VM's port %i
+Requires=orca-fwd@%i.socket
+After=orca-fwd@%i.socket orca-fw.service
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd --exit-idle-time=0 $pin:%i
+DynamicUser=yes
+PrivateTmp=yes
+EOF
+if [ "$changed" = 1 ]; then
+  systemctl daemon-reload
+  # Globs match loaded units only, which includes every running instance; try-restart leaves stopped ones alone.
+  systemctl try-restart 'orca-fwd@*.socket' 'orca-fwd@*.service'
+fi
+
 # setup-box.sh runs in the VM as its login user via sudo (it reads SUDO_USER for the authorized keys).
 envs=()
 for v in ORCA_VERSION CODEX_VERSION RUN_USER; do [ -z "${!v:-}" ] || envs+=("$v=${!v}"); done
