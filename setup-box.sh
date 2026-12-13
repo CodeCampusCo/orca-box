@@ -6,7 +6,7 @@
 set -euo pipefail
 
 ORCA_VERSION="${ORCA_VERSION:-1.4.290}"
-CODEX_VERSION="${CODEX_VERSION:-0.166.0}"
+CODEX_VERSION="${CODEX_VERSION:-0.177.4}"
 OPENCODE_VERSION="${OPENCODE_VERSION:-2.3.0}"
 RUN_USER="${RUN_USER:-orca}"
 ORCA_PORT=6768
@@ -89,7 +89,7 @@ athena_toml() {
   mv "$1.new" "$1"
 }
 # omit_tools_from: without it Codex defers MCP tools behind code mode, so the model never sees Athena's tools or
-# instructions. Undocumented (present in the 0.166.0 binary): check it still exists after a Codex upgrade.
+# instructions. Undocumented (present in the 0.166.0 and 0.177.4 binaries): check it still exists after a Codex upgrade.
 athena_toml ~/.codex/config.toml "url = \"$url\"
 http_headers_helper = \"$a/headers\"
 omit_tools_from = [\"code_mode\"]"
