@@ -5,7 +5,7 @@
 # Tailscale lives on the host. On a standalone box, SSH and Orca are then reachable from its own subnet only.
 set -euo pipefail
 
-ORCA_VERSION="${ORCA_VERSION:-1.4.290}"
+ORCA_VERSION="${ORCA_VERSION:-1.4.329}"
 CODEX_VERSION="${CODEX_VERSION:-0.177.4}"
 OPENCODE_VERSION="${OPENCODE_VERSION:-2.3.0}"
 RUN_USER="${RUN_USER:-orca}"
@@ -134,17 +134,15 @@ ufw allow from "${gw%.*}.0/24" to any port 22,"$ORCA_PORT" proto tcp
 ufw allow from "$gw" to any proto tcp
 ufw --force enable
 
-# Pairing is off in the service; pair.sh opens it briefly.
+# The Electron runtime, set before the service first starts: the default Node runtime installs new Orca releases
+# by itself, which would override the pin above. It also gives the app browser tabs on this server.
+su - "$RUN_USER" -c 'd=~/.config/systemd/user/orca-serve.service.d; mkdir -p "$d" &&
+  printf "[Service]\nEnvironment=ORCA_SERVE_RUNTIME=electron\n" > "$d/runtime.conf"'
+
+# Pairing is off in the service; pair.sh opens it briefly. The install reloads systemd and restarts the service.
 uid="$(id -u "$RUN_USER")"
 until [ -d "/run/user/$uid" ]; do sleep 1; done
 su - "$RUN_USER" -c "XDG_RUNTIME_DIR=/run/user/$uid orca-ide serve service install --port $ORCA_PORT"
-
-# The Node runtime (default) does not advertise browser.screencast.v1, so the app cannot open browser tabs on this server.
-dropin="/home/$RUN_USER/.config/systemd/user/orca-serve.service.d"
-install -d -o "$RUN_USER" -g "$RUN_USER" "$dropin"
-printf '[Service]\nEnvironment=ORCA_SERVE_RUNTIME=electron\n' > "$dropin/runtime.conf"
-chown "$RUN_USER:$RUN_USER" "$dropin/runtime.conf"
-su - "$RUN_USER" -c "XDG_RUNTIME_DIR=/run/user/$uid systemctl --user daemon-reload"
 
 # agent-browser (bundled with Orca) with its own Chrome, so agents can screenshot pages themselves.
 case "$(uname -m)" in x86_64) ab_arch=x64 ;; aarch64) ab_arch=arm64 ;; *) echo "unsupported arch" >&2; exit 1 ;; esac
